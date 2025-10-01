@@ -17,6 +17,7 @@ import DeleteResultButton from './DeleteResultButton';
 import { questionBank } from '@/lib/questions';
 import { Progress } from '@/components/ui/progress';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import ExportButton from './ExportButton';
 
 // In a real app, you would fetch this from a database like Firestore
 async function getAllResults(): Promise<ExamResult[]> {
@@ -108,9 +109,12 @@ export default async function AdminDashboard() {
           <AlarmClock className="h-8 w-8 text-primary" />
           <h1 className="text-3xl font-headline font-bold">Admin Dashboard</h1>
         </div>
-        <Link href="/">
-            <Button variant="outline"><ArrowLeft className="mr-2 h-4 w-4" /> Back to Home</Button>
-        </Link>
+        <div className="flex items-center gap-2">
+            <ExportButton results={results} />
+            <Link href="/">
+                <Button variant="outline"><ArrowLeft className="mr-2 h-4 w-4" /> Back to Home</Button>
+            </Link>
+        </div>
       </header>
       
       <main className="max-w-7xl mx-auto">
