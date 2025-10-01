@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Separator } from '@/components/ui/separator';
 import { CheckCircle2, XCircle, HelpCircle, AlarmClock } from 'lucide-react';
 import ExitFullscreenButton from './ExitFullscreenButton';
+import DownloadPdfButton from './DownloadPdfButton';
 
 // In a real app, you would fetch this from a database
 async function getResult(resultId: string): Promise<ExamResult | undefined> {
@@ -26,14 +27,14 @@ export default async function ResultPage({ params }: { params: { resultId: strin
 
   return (
     <div className="min-h-screen bg-background p-4 sm:p-6 md:p-12">
-      <header className="flex justify-between items-center mb-8 max-w-5xl mx-auto">
-        <div className="flex items-center gap-2">
-            <AlarmClock className="h-8 w-8 text-primary" />
-            <span className="font-headline text-2xl text-primary font-bold">QuizTime</span>
-        </div>
-      </header>
+      <main id="results-content" className="max-w-5xl mx-auto">
+        <header className="flex justify-between items-center mb-8">
+          <div className="flex items-center gap-2">
+              <AlarmClock className="h-8 w-8 text-primary" />
+              <span className="font-headline text-2xl text-primary font-bold">QuizTime</span>
+          </div>
+        </header>
 
-      <main className="max-w-5xl mx-auto">
         <Card className="mb-8 shadow-lg">
           <CardHeader>
             <CardTitle className="font-headline text-3xl">Exam Results</CardTitle>
@@ -110,10 +111,11 @@ export default async function ResultPage({ params }: { params: { resultId: strin
             );
           })}
         </div>
-        <div className="mt-8">
-            <ExitFullscreenButton />
-        </div>
       </main>
+      <div className="max-w-5xl mx-auto mt-8 space-y-2">
+          <DownloadPdfButton studentName={studentName} />
+          <ExitFullscreenButton />
+      </div>
     </div>
   );
 }
