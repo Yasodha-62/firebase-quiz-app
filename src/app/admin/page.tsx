@@ -10,7 +10,7 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, AlarmClock, Trophy } from 'lucide-react';
+import { ArrowLeft, AlarmClock, Trophy, Eye } from 'lucide-react';
 import type { ExamResult } from '@/lib/types';
 import { format } from 'date-fns';
 
@@ -83,13 +83,14 @@ export default async function AdminDashboard() {
                     <TableHead className="text-center">Score</TableHead>
                     <TableHead className="text-center">Percentage</TableHead>
                     <TableHead className="text-center">Status</TableHead>
-                    <TableHead className="text-right">Date Submitted</TableHead>
+                    <TableHead>Date Submitted</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {results.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={5} className="h-24 text-center">
+                      <TableCell colSpan={6} className="h-24 text-center">
                         No results found.
                       </TableCell>
                     </TableRow>
@@ -106,7 +107,15 @@ export default async function AdminDashboard() {
                               {percentage >= 50 ? 'Passed' : 'Failed'}
                             </Badge>
                           </TableCell>
-                          <TableCell className="text-right">{format(new Date(result.submittedAt), "PPP p")}</TableCell>
+                          <TableCell>{format(new Date(result.submittedAt), "PPP p")}</TableCell>
+                          <TableCell className="text-right">
+                            <Link href={`/admin/results/${result.id}`}>
+                              <Button variant="outline" size="sm">
+                                <Eye className="mr-2 h-4 w-4" />
+                                View
+                              </Button>
+                            </Link>
+                          </TableCell>
                         </TableRow>
                       )
                     })
