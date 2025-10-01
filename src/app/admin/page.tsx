@@ -10,10 +10,12 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, AlarmClock, Trophy, Eye, Timer } from 'lucide-react';
+import { ArrowLeft, AlarmClock, Trophy, Eye, Timer, HelpCircle } from 'lucide-react';
 import type { ExamResult } from '@/lib/types';
 import { format } from 'date-fns';
 import DeleteResultButton from './DeleteResultButton';
+import { questionBank } from '@/lib/questions';
+import { Progress } from '@/components/ui/progress';
 
 // In a real app, you would fetch this from a database like Firestore
 async function getAllResults(): Promise<ExamResult[]> {
@@ -35,6 +37,14 @@ function formatTime(seconds: number) {
   return `${mins}m ${secs}s`;
 }
 
+type QuestionAnalytics = {
+  questionId: number;
+  questionText: string;
+  correct: number;
+  incorrect: number;
+  total: number;
+};
+
 export default async function AdminDashboard() {
   const results = await getAllResults();
 
@@ -43,6 +53,28 @@ export default async function AdminDashboard() {
     const maxScore = results[0].score;
     toppers = results.filter(r => r.score === maxScore);
   }
+
+  const questionAnalytics: QuestionAnalytics[] = questionBank.map(q => {
+    let correct = 0;
+    let incorrect = 0;
+    results.forEach(result => {
+      const studentAnswer = result.answers.find(a => a.questionId === q.id);
+      if (studentAnswer) {
+        if (studentAnswer.isCorrect) {
+          correct++;
+        } else {
+          incorrect++;
+        }
+      }
+    });
+    return {
+      questionId: q.id,
+      questionText: q.question,
+      correct,
+      incorrect,
+      total: correct + incorrect
+    };
+  });
   
   return (
     <div className="min-h-screen bg-background p-4 sm:p-6 md:p-8">
@@ -80,67 +112,100 @@ export default async function AdminDashboard() {
           </Card>
         )}
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Leaderboard</CardTitle>
-            <CardDescription>
-              {results.length > 0 ? `A ranked list of all exam results.` : 'No students have submitted an exam yet.'}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="border rounded-md">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="text-center w-[80px]">Rank</TableHead>
-                    <TableHead>Student Name</TableHead>
-                    <TableHead className="text-center">Score</TableHead>
-                    <TableHead className="text-center">Time Taken</TableHead>
-                    <TableHead className="text-center">Status</TableHead>
-                    <TableHead>Date Submitted</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {results.length === 0 ? (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <Card className="lg:col-span-2">
+            <CardHeader>
+              <CardTitle>Leaderboard</CardTitle>
+              <CardDescription>
+                {results.length > 0 ? `A ranked list of all exam results.` : 'No students have submitted an exam yet.'}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="border rounded-md">
+                <Table>
+                  <TableHeader>
                     <TableRow>
-                      <TableCell colSpan={7} className="h-24 text-center">
-                        No results found.
-                      </TableCell>
+                      <TableHead className="text-center w-[80px]">Rank</TableHead>
+                      <TableHead>Student Name</TableHead>
+                      <TableHead className="text-center">Score</TableHead>
+                      <TableHead className="text-center">Time Taken</TableHead>
+                      <TableHead className="text-center">Status</TableHead>
+                      <TableHead>Date Submitted</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
-                  ) : (
-                    results.map((result, index) => {
-                      const percentage = Math.round((result.score / result.totalQuestions) * 100);
-                      return (
-                        <TableRow key={result.id}>
-                          <TableCell className="text-center font-bold text-lg">{index + 1}</TableCell>
-                          <TableCell className="font-medium">{result.studentName}</TableCell>
-                          <TableCell className="text-center">{result.score} / {result.totalQuestions}</TableCell>
-                          <TableCell className="text-center">{formatTime(result.timeTaken)}</TableCell>
-                          <TableCell className="text-center">
-                            <Badge variant={percentage >= 50 ? 'default' : 'destructive'} className={percentage >= 50 ? 'bg-green-600 text-primary-foreground hover:bg-green-700' : ''}>
-                              {percentage >= 50 ? 'Passed' : 'Failed'}
-                            </Badge>
-                          </TableCell>
-                          <TableCell>{format(new Date(result.submittedAt), "PPP p")}</TableCell>
-                          <TableCell className="text-right flex justify-end gap-2">
-                            <Link href={`/admin/results/${result.id}`}>
-                              <Button variant="outline" size="sm">
-                                <Eye className="mr-2 h-4 w-4" />
-                                View
-                              </Button>
-                            </Link>
-                            <DeleteResultButton resultId={result.id} />
-                          </TableCell>
-                        </TableRow>
-                      )
-                    })
-                  )}
-                </TableBody>
-              </Table>
-            </div>
-          </CardContent>
-        </Card>
+                  </TableHeader>
+                  <TableBody>
+                    {results.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={7} className="h-24 text-center">
+                          No results found.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      results.map((result, index) => {
+                        const percentage = Math.round((result.score / result.totalQuestions) * 100);
+                        return (
+                          <TableRow key={result.id}>
+                            <TableCell className="text-center font-bold text-lg">{index + 1}</TableCell>
+                            <TableCell className="font-medium">{result.studentName}</TableCell>
+                            <TableCell className="text-center">{result.score} / {result.totalQuestions}</TableCell>
+                            <TableCell className="text-center">{formatTime(result.timeTaken)}</TableCell>
+                            <TableCell className="text-center">
+                              <Badge variant={percentage >= 50 ? 'default' : 'destructive'} className={percentage >= 50 ? 'bg-green-600 text-primary-foreground hover:bg-green-700' : ''}>
+                                {percentage >= 50 ? 'Passed' : 'Failed'}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>{format(new Date(result.submittedAt), "PPP p")}</TableCell>
+                            <TableCell className="text-right flex justify-end gap-2">
+                              <Link href={`/admin/results/${result.id}`}>
+                                <Button variant="outline" size="sm">
+                                  <Eye className="mr-2 h-4 w-4" />
+                                  View
+                                </Button>
+                              </Link>
+                              <DeleteResultButton resultId={result.id} />
+                            </TableCell>
+                          </TableRow>
+                        )
+                      })
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2"><HelpCircle /> Question Analytics</CardTitle>
+              <CardDescription>Performance breakdown for each question.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {questionAnalytics.every(q => q.total === 0) ? (
+                <div className="text-center text-muted-foreground py-8">No data to analyze yet.</div>
+              ) : (
+                <div className="space-y-6">
+                  {questionAnalytics.map((q, index) => {
+                    const successRate = q.total > 0 ? (q.correct / q.total) * 100 : 0;
+                    return (
+                      <div key={q.questionId}>
+                        <p className="text-sm font-medium truncate mb-2" title={q.questionText}>
+                          Q{index + 1}: {q.questionText}
+                        </p>
+                        <Progress value={successRate} className="h-2 mb-2" />
+                        <div className="flex justify-between items-center text-xs text-muted-foreground">
+                          <span className="text-green-600 font-medium">{q.correct} Correct</span>
+                          <span>{Math.round(successRate)}% Success Rate</span>
+                          <span className="text-red-600 font-medium">{q.incorrect} Incorrect</span>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
       </main>
     </div>
   );
