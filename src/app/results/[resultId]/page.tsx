@@ -2,10 +2,9 @@ import { redirect } from 'next/navigation';
 import { questionBank } from '@/lib/questions';
 import type { ExamResult } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { CheckCircle2, XCircle, HelpCircle, AlarmClock } from 'lucide-react';
-import Link from 'next/link';
+import ExitFullscreenButton from './ExitFullscreenButton';
 
 // In a real app, you would fetch this from a database
 async function getResult(resultId: string): Promise<ExamResult | undefined> {
@@ -13,16 +12,6 @@ async function getResult(resultId: string): Promise<ExamResult | undefined> {
   const resultsStore = global.examResults as Map<string, ExamResult> | undefined;
   if (!resultsStore) return undefined;
   return resultsStore.get(resultId);
-}
-
-function ExitFullscreenButton() {
-    'use client'
-    const handleExit = () => {
-        if (document.fullscreenElement) {
-            document.exitFullscreen().catch(err => console.error(err));
-        }
-    }
-    return <Link href="/"><Button onClick={handleExit} className="w-full font-headline">Back to Home</Button></Link>
 }
 
 export default async function ResultPage({ params }: { params: { resultId: string } }) {
