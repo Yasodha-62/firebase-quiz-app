@@ -3,7 +3,7 @@
 import { Suspense, useState, useEffect, useCallback, useTransition } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { questionBank } from '@/lib/questions';
-import type { Question } from '@/lib/types';
+import type { Question, ShuffledQuestion } from '@/lib/types';
 import { submitExam } from '@/lib/actions';
 
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -16,10 +16,29 @@ import { Loader2, AlarmClock, ShieldAlert } from 'lucide-react';
 
 const EXAM_DURATION = 30 * 60; // 30 minutes in seconds
 
+// Fisher-Yates shuffle
+function shuffle<T>(array: T[]): T[] {
+    let currentIndex = array.length, randomIndex;
+    const newArray = [...array];
+
+    while (currentIndex !== 0) {
+        randomIndex = Math.floor(Math.random() * currentIndex);
+        currentIndex--;
+
+        [newArray[currentIndex], newArray[randomIndex]] = [
+            newArray[randomIndex], newArray[currentIndex]];
+    }
+
+    return newArray;
+}
+
+
 function ExamComponent() {
   const searchParams = useSearchParams();
   const studentName = searchParams.get("name") || "Student";
+  const isShuffled = searchParams.get("shuffled") === "true";
 
+  const [questions, setQuestions] = useState<ShuffledQuestion[]>([]);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [answers, setAnswers] = useState<{ [key: number]: number }>({});
   const [timeLeft, setTimeLeft] = useState(EXAM_DURATION);
@@ -30,19 +49,43 @@ function ExamComponent() {
   const [timePerQuestion, setTimePerQuestion] = useState<{ [key: number]: number }>({});
   const [questionStartTime, setQuestionStartTime] = useState(Date.now());
 
+  useEffect(() => {
+    let examQuestions: ShuffledQuestion[];
+    if (isShuffled) {
+        const shuffledBank = shuffle(questionBank);
+        examQuestions = shuffledBank.map(q => {
+            const optionsWithOriginalIndex = q.options.map((opt, idx) => ({ text: opt, originalIndex: idx }));
+            const shuffledOptions = shuffle(optionsWithOriginalIndex);
+            return {
+                ...q,
+                shuffledOptions: shuffledOptions.map(opt => opt.text),
+                optionMap: shuffledOptions.map(opt => opt.originalIndex),
+            };
+        });
+    } else {
+        examQuestions = questionBank.map(q => ({
+            ...q,
+            shuffledOptions: q.options,
+            optionMap: q.options.map((_, idx) => idx),
+        }));
+    }
+    setQuestions(examQuestions);
+}, [isShuffled]);
 
-  const currentQuestion: Question = questionBank[currentQuestionIndex];
-  const progress = ((currentQuestionIndex + 1) / questionBank.length) * 100;
+
+  const currentQuestion: ShuffledQuestion | undefined = questions[currentQuestionIndex];
+  const progress = currentQuestion ? ((currentQuestionIndex + 1) / questions.length) * 100 : 0;
 
   const recordTimeSpent = useCallback(() => {
+    if (!currentQuestion) return;
     const timeSpent = (Date.now() - questionStartTime) / 1000;
-    const questionId = questionBank[currentQuestionIndex].id;
+    const questionId = currentQuestion.id;
     setTimePerQuestion(prev => ({
       ...prev,
       [questionId]: (prev[questionId] || 0) + timeSpent
     }));
     setQuestionStartTime(Date.now());
-  }, [questionStartTime, currentQuestionIndex]);
+  }, [questionStartTime, currentQuestionIndex, currentQuestion]);
 
   const handleFinalSubmit = useCallback((reason?: string) => {
     if (isSubmitting) return;
@@ -124,13 +167,15 @@ function ExamComponent() {
     };
   }, [handleFinalSubmit, terminationReason]);
 
-  const handleAnswerChange = (questionId: number, optionIndex: number) => {
-    setAnswers(prev => ({ ...prev, [questionId]: optionIndex }));
+  const handleAnswerChange = (questionId: number, shuffledOptionIndex: number) => {
+    if (!currentQuestion) return;
+    const originalOptionIndex = currentQuestion.optionMap[shuffledOptionIndex];
+    setAnswers(prev => ({ ...prev, [questionId]: originalOptionIndex }));
   };
 
   const goToNext = () => {
     recordTimeSpent();
-    if (currentQuestionIndex < questionBank.length - 1) {
+    if (currentQuestionIndex < questions.length - 1) {
       setCurrentQuestionIndex(prev => prev + 1);
     }
   };
@@ -159,7 +204,19 @@ function ExamComponent() {
         </div>
     );
   }
+
+  if (questions.length === 0) {
+      return (
+          <div className="flex min-h-screen items-center justify-center">
+              <Loader2 className="h-16 w-16 animate-spin text-primary" />
+          </div>
+      )
+  }
   
+  const selectedShuffledIndex = answers[currentQuestion.id] !== undefined
+    ? currentQuestion.optionMap.indexOf(answers[currentQuestion.id])
+    : -1;
+
   return (
     <div className="flex flex-col min-h-screen bg-background p-4 sm:p-6 md:p-8">
       <header className="flex justify-between items-center mb-4">
@@ -178,16 +235,16 @@ function ExamComponent() {
       <main className="flex-grow flex items-center justify-center">
         <Card className="w-full max-w-4xl shadow-xl">
           <CardHeader>
-            <CardDescription>Question {currentQuestionIndex + 1} of {questionBank.length}</CardDescription>
+            <CardDescription>Question {currentQuestionIndex + 1} of {questions.length}</CardDescription>
             <CardTitle className="font-headline text-2xl !mt-2">{currentQuestion.question}</CardTitle>
           </CardHeader>
           <CardContent>
             <RadioGroup
-              value={answers[currentQuestion.id]?.toString()}
+              value={selectedShuffledIndex !== -1 ? selectedShuffledIndex.toString() : undefined}
               onValueChange={(value) => handleAnswerChange(currentQuestion.id, parseInt(value))}
               className="space-y-4"
             >
-              {currentQuestion.options.map((option, index) => (
+              {currentQuestion.shuffledOptions.map((option, index) => (
                 <div key={index} className="flex items-center space-x-3 p-4 border rounded-lg has-[:checked]:bg-accent has-[:checked]:border-primary transition-all cursor-pointer">
                   <RadioGroupItem value={index.toString()} id={`option-${index}`} />
                   <Label htmlFor={`option-${index}`} className="text-base flex-1 cursor-pointer">{option}</Label>
@@ -197,7 +254,7 @@ function ExamComponent() {
           </CardContent>
           <CardFooter className="flex justify-between">
             <Button variant="outline" onClick={goToPrevious} disabled={currentQuestionIndex === 0 || isSubmitting}>Previous</Button>
-            {currentQuestionIndex === questionBank.length - 1 ? (
+            {currentQuestionIndex === questions.length - 1 ? (
               <Button onClick={() => setShowConfirmDialog(true)} disabled={isSubmitting} className="bg-green-600 hover:bg-green-700 font-headline text-primary-foreground">
                 {isSubmitting ? <Loader2 className="animate-spin" /> : "Submit Exam"}
               </Button>

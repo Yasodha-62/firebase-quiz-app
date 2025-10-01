@@ -5,14 +5,17 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { List, ListChecks, AlarmClock, XCircle, ShieldAlert } from "lucide-react";
+import { List, ListChecks, AlarmClock, XCircle, ShieldAlert, Shuffle } from "lucide-react";
 import { hasStudentSubmitted } from "@/lib/actions";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 
 function RulesContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const name = searchParams.get("name") || "Student";
   const [alreadySubmitted, setAlreadySubmitted] = useState<boolean | null>(null);
+  const [shuffleQuestions, setShuffleQuestions] = useState(true);
 
   useEffect(() => {
     if (name) {
@@ -27,7 +30,7 @@ function RulesContent() {
       // This can fail if not triggered by a user action, but it's fine for this use case.
       console.error(`Error attempting to enable full-screen mode: ${err.message} (${err.name})`);
     });
-    router.push(`/exam?name=${encodeURIComponent(name)}`);
+    router.push(`/exam?name=${encodeURIComponent(name)}&shuffled=${shuffleQuestions}`);
   };
 
   const rules = [
@@ -68,6 +71,20 @@ function RulesContent() {
                         </li>
                     ))}
                 </ul>
+                 <div className="flex items-center justify-between mt-6 p-4 border rounded-lg">
+                    <div className="flex items-center gap-4">
+                        <Shuffle className="h-6 w-6 text-primary" />
+                        <Label htmlFor="shuffle-switch" className="text-base">
+                            Shuffle Questions & Options
+                        </Label>
+                    </div>
+                    <Switch
+                        id="shuffle-switch"
+                        checked={shuffleQuestions}
+                        onCheckedChange={setShuffleQuestions}
+                        disabled={hasAttempted}
+                    />
+                </div>
             </CardContent>
             <CardFooter>
                 <Button onClick={handleStartExam} className="w-full font-headline" disabled={alreadySubmitted !== false}>

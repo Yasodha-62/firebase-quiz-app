@@ -6,6 +6,11 @@ export type Question = {
   explanation: string;
 };
 
+export type ShuffledQuestion = Question & {
+    shuffledOptions: string[];
+    optionMap: number[]; // maps shuffled option index to original option index
+}
+
 export type StudentAnswer = {
   questionId: number;
   answer: number | null; // index of selected option, null if not answered
