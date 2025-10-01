@@ -17,7 +17,7 @@ interface AnswerPayload {
   [key: number]: number; // questionId: selectedOptionIndex
 }
 
-export async function submitExam(studentName: string, answers: AnswerPayload) {
+export async function submitExam(studentName: string, answers: AnswerPayload, timeTaken: number) {
   const studentAnswers: StudentAnswer[] = questionBank.map((q) => {
     const selectedAnswerIndex = answers[q.id];
     const isCorrect = selectedAnswerIndex === q.correctAnswer;
@@ -38,6 +38,7 @@ export async function submitExam(studentName: string, answers: AnswerPayload) {
     totalQuestions: questionBank.length,
     answers: studentAnswers,
     submittedAt: new Date(),
+    timeTaken,
   };
   
   // @ts-ignore

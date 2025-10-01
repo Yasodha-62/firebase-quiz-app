@@ -10,7 +10,7 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, AlarmClock, Trophy, Eye } from 'lucide-react';
+import { ArrowLeft, AlarmClock, Trophy, Eye, Timer } from 'lucide-react';
 import type { ExamResult } from '@/lib/types';
 import { format } from 'date-fns';
 
@@ -19,8 +19,19 @@ async function getAllResults(): Promise<ExamResult[]> {
   // @ts-ignore
   const resultsStore = global.examResults as Map<string, ExamResult> | undefined;
   if (!resultsStore) return [];
-  // sort by most recent submission
-  return Array.from(resultsStore.values()).sort((a,b) => b.submittedAt.getTime() - a.submittedAt.getTime());
+  // sort by score desc, then timeTaken asc
+  return Array.from(resultsStore.values()).sort((a,b) => {
+    if (b.score !== a.score) {
+      return b.score - a.score;
+    }
+    return a.timeTaken - b.timeTaken;
+  });
+}
+
+function formatTime(seconds: number) {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${mins}m ${secs}s`;
 }
 
 export default async function AdminDashboard() {
@@ -28,7 +39,7 @@ export default async function AdminDashboard() {
 
   let toppers: ExamResult[] = [];
   if (results.length > 0) {
-    const maxScore = Math.max(...results.map(r => r.score));
+    const maxScore = results[0].score;
     toppers = results.filter(r => r.score === maxScore);
   }
   
@@ -60,6 +71,7 @@ export default async function AdminDashboard() {
                   <div key={topper.id} className="p-4 rounded-lg bg-white border flex-1 min-w-[200px]">
                     <p className="text-lg font-bold text-primary">{topper.studentName}</p>
                     <p className="text-sm text-muted-foreground">Score: {topper.score} / {topper.totalQuestions}</p>
+                     <p className="text-sm text-muted-foreground flex items-center gap-1"><Timer className="h-4 w-4"/> {formatTime(topper.timeTaken)}</p>
                   </div>
                 ))}
               </div>
@@ -69,9 +81,9 @@ export default async function AdminDashboard() {
 
         <Card>
           <CardHeader>
-            <CardTitle>All Student Submissions</CardTitle>
+            <CardTitle>Leaderboard</CardTitle>
             <CardDescription>
-              {results.length > 0 ? `A list of all exam results submitted by students.` : 'No students have submitted an exam yet.'}
+              {results.length > 0 ? `A ranked list of all exam results.` : 'No students have submitted an exam yet.'}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -79,9 +91,10 @@ export default async function AdminDashboard() {
               <Table>
                 <TableHeader>
                   <TableRow>
+                    <TableHead className="text-center w-[80px]">Rank</TableHead>
                     <TableHead>Student Name</TableHead>
                     <TableHead className="text-center">Score</TableHead>
-                    <TableHead className="text-center">Percentage</TableHead>
+                    <TableHead className="text-center">Time Taken</TableHead>
                     <TableHead className="text-center">Status</TableHead>
                     <TableHead>Date Submitted</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
@@ -90,18 +103,19 @@ export default async function AdminDashboard() {
                 <TableBody>
                   {results.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="h-24 text-center">
+                      <TableCell colSpan={7} className="h-24 text-center">
                         No results found.
                       </TableCell>
                     </TableRow>
                   ) : (
-                    results.map((result) => {
+                    results.map((result, index) => {
                       const percentage = Math.round((result.score / result.totalQuestions) * 100);
                       return (
                         <TableRow key={result.id}>
+                          <TableCell className="text-center font-bold text-lg">{index + 1}</TableCell>
                           <TableCell className="font-medium">{result.studentName}</TableCell>
                           <TableCell className="text-center">{result.score} / {result.totalQuestions}</TableCell>
-                          <TableCell className="text-center">{percentage}%</TableCell>
+                          <TableCell className="text-center">{formatTime(result.timeTaken)}</TableCell>
                           <TableCell className="text-center">
                             <Badge variant={percentage >= 50 ? 'default' : 'destructive'} className={percentage >= 50 ? 'bg-green-600 text-primary-foreground hover:bg-green-700' : ''}>
                               {percentage >= 50 ? 'Passed' : 'Failed'}

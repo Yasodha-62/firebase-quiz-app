@@ -30,10 +30,11 @@ function ExamComponent() {
   const progress = ((currentQuestionIndex + 1) / questionBank.length) * 100;
 
   const handleFinalSubmit = useCallback(() => {
+    const timeTaken = EXAM_DURATION - timeLeft;
     startTransition(async () => {
-      await submitExam(studentName, answers);
+      await submitExam(studentName, answers, timeTaken);
     });
-  }, [studentName, answers]);
+  }, [studentName, answers, timeLeft]);
 
   useEffect(() => {
     const timer = setInterval(() => {

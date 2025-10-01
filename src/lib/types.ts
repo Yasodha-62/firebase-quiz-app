@@ -19,4 +19,5 @@ export type ExamResult = {
   score: number;
   totalQuestions: number;
   submittedAt: Date;
+  timeTaken: number; // in seconds
 };
