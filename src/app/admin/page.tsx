@@ -10,12 +10,13 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, AlarmClock, Trophy, Eye, Timer, HelpCircle } from 'lucide-react';
+import { ArrowLeft, AlarmClock, Trophy, Eye, Timer, HelpCircle, ShieldAlert } from 'lucide-react';
 import type { ExamResult } from '@/lib/types';
 import { format } from 'date-fns';
 import DeleteResultButton from './DeleteResultButton';
 import { questionBank } from '@/lib/questions';
 import { Progress } from '@/components/ui/progress';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 // In a real app, you would fetch this from a database like Firestore
 async function getAllResults(): Promise<ExamResult[]> {
@@ -122,55 +123,69 @@ export default async function AdminDashboard() {
             </CardHeader>
             <CardContent>
               <div className="border rounded-md">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="text-center w-[80px]">Rank</TableHead>
-                      <TableHead>Student Name</TableHead>
-                      <TableHead className="text-center">Score</TableHead>
-                      <TableHead className="text-center">Time Taken</TableHead>
-                      <TableHead className="text-center">Status</TableHead>
-                      <TableHead>Date Submitted</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {results.length === 0 ? (
+                <TooltipProvider>
+                  <Table>
+                    <TableHeader>
                       <TableRow>
-                        <TableCell colSpan={7} className="h-24 text-center">
-                          No results found.
-                        </TableCell>
+                        <TableHead className="text-center w-[80px]">Rank</TableHead>
+                        <TableHead>Student Name</TableHead>
+                        <TableHead className="text-center">Score</TableHead>
+                        <TableHead className="text-center">Time Taken</TableHead>
+                        <TableHead className="text-center">Status</TableHead>
+                        <TableHead>Date Submitted</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
                       </TableRow>
-                    ) : (
-                      results.map((result, index) => {
-                        const percentage = Math.round((result.score / result.totalQuestions) * 100);
-                        return (
-                          <TableRow key={result.id}>
-                            <TableCell className="text-center font-bold text-lg">{index + 1}</TableCell>
-                            <TableCell className="font-medium">{result.studentName}</TableCell>
-                            <TableCell className="text-center">{result.score} / {result.totalQuestions}</TableCell>
-                            <TableCell className="text-center">{formatTime(result.timeTaken)}</TableCell>
-                            <TableCell className="text-center">
-                              <Badge variant={percentage >= 50 ? 'default' : 'destructive'} className={percentage >= 50 ? 'bg-green-600 text-primary-foreground hover:bg-green-700' : ''}>
-                                {percentage >= 50 ? 'Passed' : 'Failed'}
-                              </Badge>
-                            </TableCell>
-                            <TableCell>{format(new Date(result.submittedAt), "PPP p")}</TableCell>
-                            <TableCell className="text-right flex justify-end gap-2">
-                              <Link href={`/admin/results/${result.id}`}>
-                                <Button variant="outline" size="sm">
-                                  <Eye className="mr-2 h-4 w-4" />
-                                  View
-                                </Button>
-                              </Link>
-                              <DeleteResultButton resultId={result.id} />
-                            </TableCell>
-                          </TableRow>
-                        )
-                      })
-                    )}
-                  </TableBody>
-                </Table>
+                    </TableHeader>
+                    <TableBody>
+                      {results.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={7} className="h-24 text-center">
+                            No results found.
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        results.map((result, index) => {
+                          const percentage = Math.round((result.score / result.totalQuestions) * 100);
+                          return (
+                            <TableRow key={result.id}>
+                              <TableCell className="text-center font-bold text-lg">{index + 1}</TableCell>
+                              <TableCell className="font-medium flex items-center gap-2">
+                                {result.studentName}
+                                {result.terminationReason && (
+                                  <Tooltip>
+                                    <TooltipTrigger>
+                                      <ShieldAlert className="h-4 w-4 text-destructive" />
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                      <p>Terminated: {result.terminationReason}</p>
+                                    </TooltipContent>
+                                  </Tooltip>
+                                )}
+                              </TableCell>
+                              <TableCell className="text-center">{result.score} / {result.totalQuestions}</TableCell>
+                              <TableCell className="text-center">{formatTime(result.timeTaken)}</TableCell>
+                              <TableCell className="text-center">
+                                <Badge variant={percentage >= 50 ? 'default' : 'destructive'} className={percentage >= 50 ? 'bg-green-600 text-primary-foreground hover:bg-green-700' : ''}>
+                                  {percentage >= 50 ? 'Passed' : 'Failed'}
+                                </Badge>
+                              </TableCell>
+                              <TableCell>{format(new Date(result.submittedAt), "PPP p")}</TableCell>
+                              <TableCell className="text-right flex justify-end gap-2">
+                                <Link href={`/admin/results/${result.id}`}>
+                                  <Button variant="outline" size="sm">
+                                    <Eye className="mr-2 h-4 w-4" />
+                                    View
+                                  </Button>
+                                </Link>
+                                <DeleteResultButton resultId={result.id} />
+                              </TableCell>
+                            </TableRow>
+                          )
+                        })
+                      )}
+                    </TableBody>
+                  </Table>
+                </TooltipProvider>
               </div>
             </CardContent>
           </Card>

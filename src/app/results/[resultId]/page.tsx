@@ -3,9 +3,11 @@ import { questionBank } from '@/lib/questions';
 import type { ExamResult } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
-import { CheckCircle2, XCircle, HelpCircle, AlarmClock } from 'lucide-react';
+import { CheckCircle2, XCircle, HelpCircle, AlarmClock, ShieldAlert } from 'lucide-react';
 import ExitFullscreenButton from './ExitFullscreenButton';
 import DownloadPdfButton from './DownloadPdfButton';
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+
 
 // In a real app, you would fetch this from a database
 async function getResult(resultId: string): Promise<ExamResult | undefined> {
@@ -22,7 +24,7 @@ export default async function ResultPage({ params }: { params: { resultId: strin
     redirect('/');
   }
 
-  const { studentName, score, totalQuestions, answers } = result;
+  const { studentName, score, totalQuestions, answers, terminationReason } = result;
   const percentage = Math.round((score / totalQuestions) * 100);
 
   return (
@@ -34,6 +36,16 @@ export default async function ResultPage({ params }: { params: { resultId: strin
               <span className="font-headline text-2xl text-primary font-bold">QuizTime</span>
           </div>
         </header>
+
+        {terminationReason && (
+             <Alert variant="destructive" className="mb-6">
+                <ShieldAlert className="h-4 w-4" />
+                <AlertTitle>Exam Terminated</AlertTitle>
+                <AlertDescription>
+                    This exam was terminated due to: <strong>{terminationReason}</strong>.
+                </AlertDescription>
+            </Alert>
+        )}
 
         <Card className="mb-8 shadow-lg">
           <CardHeader>

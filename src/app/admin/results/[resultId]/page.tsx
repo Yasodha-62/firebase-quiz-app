@@ -4,8 +4,9 @@ import { questionBank } from '@/lib/questions';
 import type { ExamResult } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
-import { CheckCircle2, XCircle, HelpCircle, ArrowLeft } from 'lucide-react';
+import { CheckCircle2, XCircle, HelpCircle, ArrowLeft, ShieldAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 // In a real app, you would fetch this from a database
 async function getResult(resultId: string): Promise<ExamResult | undefined> {
@@ -22,7 +23,7 @@ export default async function AdminResultPage({ params }: { params: { resultId: 
     redirect('/admin');
   }
 
-  const { studentName, score, totalQuestions, answers } = result;
+  const { studentName, score, totalQuestions, answers, terminationReason } = result;
   const percentage = Math.round((score / totalQuestions) * 100);
 
   return (
@@ -35,6 +36,16 @@ export default async function AdminResultPage({ params }: { params: { resultId: 
       </header>
 
       <main className="max-w-5xl mx-auto">
+        {terminationReason && (
+             <Alert variant="destructive" className="mb-6">
+                <ShieldAlert className="h-4 w-4" />
+                <AlertTitle>Exam Terminated Due to Malpractice</AlertTitle>
+                <AlertDescription>
+                    Reason: <strong>{terminationReason}</strong>.
+                </AlertDescription>
+            </Alert>
+        )}
+
         <Card className="mb-8 shadow-lg">
           <CardHeader>
             <CardTitle className="font-headline text-3xl">Exam Summary</CardTitle>

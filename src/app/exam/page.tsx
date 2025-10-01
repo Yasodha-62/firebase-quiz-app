@@ -12,7 +12,7 @@ import { Progress } from '@/components/ui/progress';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { Loader2, AlarmClock } from 'lucide-react';
+import { Loader2, AlarmClock, ShieldAlert } from 'lucide-react';
 
 const EXAM_DURATION = 30 * 60; // 30 minutes in seconds
 
@@ -25,23 +25,26 @@ function ExamComponent() {
   const [timeLeft, setTimeLeft] = useState(EXAM_DURATION);
   const [isSubmitting, startTransition] = useTransition();
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
+  const [terminationReason, setTerminationReason] = useState<string | null>(null);
 
   const currentQuestion: Question = questionBank[currentQuestionIndex];
   const progress = ((currentQuestionIndex + 1) / questionBank.length) * 100;
 
-  const handleFinalSubmit = useCallback(() => {
+  const handleFinalSubmit = useCallback((reason?: string) => {
+    if (isSubmitting) return;
     const timeTaken = EXAM_DURATION - timeLeft;
     startTransition(async () => {
-      await submitExam(studentName, answers, timeTaken);
+      await submitExam(studentName, answers, timeTaken, reason);
     });
-  }, [studentName, answers, timeLeft]);
+  }, [studentName, answers, timeLeft, isSubmitting]);
 
+  // Timer effect
   useEffect(() => {
     const timer = setInterval(() => {
       setTimeLeft(prevTime => {
         if (prevTime <= 1) {
           clearInterval(timer);
-          handleFinalSubmit();
+          handleFinalSubmit('Time expired');
           return 0;
         }
         return prevTime - 1;
@@ -51,14 +54,47 @@ function ExamComponent() {
     return () => clearInterval(timer);
   }, [handleFinalSubmit]);
 
+  // Malpractice detection effects
   useEffect(() => {
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = '';
+    const terminate = (reason: string) => {
+        setTerminationReason(reason);
+        setTimeout(() => handleFinalSubmit(reason), 3000);
+    }
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        terminate('Switched tabs/apps');
+      }
     };
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, []);
+
+    const handleFullscreenChange = () => {
+      if (!document.fullscreenElement) {
+        terminate('Exited fullscreen mode');
+      }
+    };
+    
+    const handleCopyPaste = (e: ClipboardEvent) => {
+        e.preventDefault();
+        terminate(`Attempted to ${e.type}`);
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    document.addEventListener('copy', handleCopyPaste);
+    document.addEventListener('paste', handleCopyPaste);
+
+    // Prevent context menu
+    const preventContextMenu = (e: MouseEvent) => e.preventDefault();
+    document.addEventListener('contextmenu', preventContextMenu);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+      document.removeEventListener('copy', handleCopyPaste);
+      document.removeEventListener('paste', handleCopyPaste);
+      document.removeEventListener('contextmenu', preventContextMenu);
+    };
+  }, [handleFinalSubmit]);
 
   const handleAnswerChange = (questionId: number, optionIndex: number) => {
     setAnswers(prev => ({ ...prev, [questionId]: optionIndex }));
@@ -81,6 +117,18 @@ function ExamComponent() {
     const secs = seconds % 60;
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
+
+  if (terminationReason) {
+    return (
+        <div className="flex flex-col min-h-screen bg-background items-center justify-center p-4 text-center">
+            <ShieldAlert className="h-16 w-16 text-destructive mb-4" />
+            <h1 className="text-3xl font-headline font-bold text-destructive mb-2">Exam Terminated</h1>
+            <p className="text-lg text-muted-foreground mb-4">Reason: {terminationReason}.</p>
+            <p className="text-lg">Your progress has been submitted.</p>
+            <p className="text-muted-foreground mt-2">Redirecting to results...</p>
+        </div>
+    );
+  }
   
   return (
     <div className="flex flex-col min-h-screen bg-background p-4 sm:p-6 md:p-8">
@@ -139,7 +187,7 @@ function ExamComponent() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogAction onClick={handleFinalSubmit} disabled={isSubmitting}>
+            <AlertDialogAction onClick={() => handleFinalSubmit()} disabled={isSubmitting}>
               {isSubmitting ? <Loader2 className="animate-spin" /> : "Yes, Submit"}
             </AlertDialogAction>
             <Button variant="ghost" onClick={() => setShowConfirmDialog(false)} disabled={isSubmitting}>

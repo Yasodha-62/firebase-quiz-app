@@ -20,4 +20,5 @@ export type ExamResult = {
   totalQuestions: number;
   submittedAt: Date;
   timeTaken: number; // in seconds
+  terminationReason?: string;
 };
