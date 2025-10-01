@@ -1,15 +1,26 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { List, ListChecks, AlarmClock, XCircle } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { List, ListChecks, AlarmClock, XCircle, ShieldAlert } from "lucide-react";
+import { hasStudentSubmitted } from "@/lib/actions";
 
 function RulesContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const name = searchParams.get("name") || "Student";
+  const [alreadySubmitted, setAlreadySubmitted] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    if (name) {
+      hasStudentSubmitted(name).then(submitted => {
+        setAlreadySubmitted(submitted);
+      });
+    }
+  }, [name]);
 
   const handleStartExam = () => {
     document.documentElement.requestFullscreen().catch((err) => {
@@ -25,6 +36,8 @@ function RulesContent() {
     { icon: ListChecks, text: "Your score will be calculated and shown immediately after submission." },
     { icon: XCircle, text: "Closing the browser tab or window will automatically end the exam." },
   ];
+  
+  const hasAttempted = alreadySubmitted === true;
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center p-4 bg-background">
@@ -38,6 +51,15 @@ function RulesContent() {
                 <CardDescription>Please read the rules carefully before you begin.</CardDescription>
             </CardHeader>
             <CardContent>
+                {hasAttempted && (
+                  <Alert variant="destructive" className="mb-6">
+                    <ShieldAlert className="h-4 w-4" />
+                    <AlertTitle>Already Attempted!</AlertTitle>
+                    <AlertDescription>
+                      Our records show you have already completed this exam. You cannot take it again.
+                    </AlertDescription>
+                  </Alert>
+                )}
                 <ul className="space-y-4">
                     {rules.map((rule, index) => (
                         <li key={index} className="flex items-start gap-4">
@@ -48,8 +70,8 @@ function RulesContent() {
                 </ul>
             </CardContent>
             <CardFooter>
-                <Button onClick={handleStartExam} className="w-full font-headline">
-                    Start Exam
+                <Button onClick={handleStartExam} className="w-full font-headline" disabled={alreadySubmitted !== false}>
+                    {hasAttempted ? 'Exam Already Taken' : (alreadySubmitted === null ? 'Checking...' : 'Start Exam')}
                 </Button>
             </CardFooter>
         </Card>

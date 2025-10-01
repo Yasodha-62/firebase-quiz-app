@@ -46,3 +46,16 @@ export async function submitExam(studentName: string, answers: AnswerPayload, ti
 
   redirect(`/results/${resultId}`);
 }
+
+export async function hasStudentSubmitted(studentName: string): Promise<boolean> {
+  // @ts-ignore
+  const resultsStore = global.examResults as Map<string, ExamResult> | undefined;
+  if (!resultsStore) return false;
+
+  for (const result of resultsStore.values()) {
+    if (result.studentName.toLowerCase() === studentName.toLowerCase()) {
+      return true;
+    }
+  }
+  return false;
+}
