@@ -34,6 +34,7 @@ function shuffle<T>(array: T[]): T[] {
 
 
 function ExamComponent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const studentName = searchParams.get("name") || "Student";
   const isShuffled = searchParams.get("shuffled") === "true";
@@ -98,17 +99,25 @@ function ExamComponent() {
   const handleFinalSubmit = useCallback((reason?: string) => {
     if (isSubmitting) return;
     recordTimeSpent();
-    
-    // Use a function for setTimePerQuestion to ensure we have the latest state
-    setTimePerQuestion(currentTimePerQuestion => {
-      const timeTaken = EXAM_DURATION - timeLeft;
-      startTransition(async () => {
-        await submitExam(studentName, answers, timeTaken, currentTimePerQuestion, reason);
-      });
-      return currentTimePerQuestion; // No change needed here, just passing it through
-    });
 
-  }, [studentName, answers, timeLeft, isSubmitting, recordTimeSpent]);
+    startTransition(async () => {
+        const finalTimePerQuestion = { ...timePerQuestion };
+         if (currentQuestion) {
+            const timeSpent = (Date.now() - questionStartTime) / 1000;
+            finalTimePerQuestion[currentQuestion.id] = (finalTimePerQuestion[currentQuestion.id] || 0) + timeSpent;
+        }
+
+      const timeTaken = EXAM_DURATION - timeLeft;
+      const { resultId } = await submitExam(studentName, answers, timeTaken, finalTimePerQuestion, reason);
+      router.push(`/results/${resultId}`);
+    });
+  }, [studentName, answers, timeLeft, isSubmitting, recordTimeSpent, timePerQuestion, router, currentQuestion, questionStartTime]);
+
+  useEffect(() => {
+    if (terminationReason) {
+      handleFinalSubmit(terminationReason);
+    }
+  }, [terminationReason, handleFinalSubmit]);
 
   // Timer effect
   useEffect(() => {
@@ -117,7 +126,7 @@ function ExamComponent() {
       setTimeLeft(prevTime => {
         if (prevTime <= 1) {
           clearInterval(timer);
-          handleFinalSubmit('Time expired');
+          setTerminationReason('Time expired');
           return 0;
         }
         return prevTime - 1;
@@ -125,14 +134,13 @@ function ExamComponent() {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [handleFinalSubmit, terminationReason, questions.length]);
+  }, [terminationReason, questions.length]);
 
   // Malpractice detection effects
   useEffect(() => {
     const terminate = (reason: string) => {
         if (terminationReason) return; // Prevent multiple terminations
         setTerminationReason(reason);
-        handleFinalSubmit(reason);
     }
 
     const handleVisibilityChange = () => {
@@ -179,7 +187,7 @@ function ExamComponent() {
       document.removeEventListener('paste', handleCopyPaste);
       document.removeEventListener('contextmenu', preventContextMenu);
     };
-  }, [handleFinalSubmit, terminationReason]);
+  }, [terminationReason]);
 
   const handleAnswerChange = (questionId: number, shuffledOptionIndex: number) => {
     if (!currentQuestion) return;

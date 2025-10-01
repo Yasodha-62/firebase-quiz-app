@@ -1,6 +1,5 @@
 'use server';
 
-import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { questionBank } from '@/lib/questions';
 import type { StudentAnswer, ExamResult } from '@/lib/types';
@@ -24,7 +23,7 @@ export async function submitExam(
   timeTaken: number, 
   timePerQuestion: { [key: number]: number },
   terminationReason?: string
-) {
+): Promise<{resultId: string}> {
   const studentAnswers: StudentAnswer[] = questionBank.map((q) => {
     const selectedAnswerIndex = answers[q.id];
     const isCorrect = selectedAnswerIndex === q.correctAnswer;
@@ -53,7 +52,8 @@ export async function submitExam(
   // @ts-ignore
   global.examResults.set(resultId, result);
 
-  redirect(`/results/${resultId}`);
+  // Instead of redirecting, we return the ID so the client can navigate.
+  return { resultId };
 }
 
 export async function hasStudentSubmitted(studentName: string): Promise<boolean> {
