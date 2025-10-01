@@ -1,0 +1,47 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { questionBank } from "@/lib/questions";
+import type { StudentAnswer, ExamResult } from "@/lib/types";
+
+// A simple in-memory store for this scaffold.
+// THIS IS NOT SUITABLE FOR PRODUCTION as it's not persistent.
+// In a real app, you would use a database like Firestore.
+// @ts-ignore
+if (!global.examResults) {
+  // @ts-ignore
+  global.examResults = new Map<string, ExamResult>();
+}
+
+interface AnswerPayload {
+  [key: number]: number; // questionId: selectedOptionIndex
+}
+
+export async function submitExam(studentName: string, answers: AnswerPayload) {
+  const studentAnswers: StudentAnswer[] = questionBank.map((q) => {
+    const selectedAnswerIndex = answers[q.id];
+    const isCorrect = selectedAnswerIndex === q.correctAnswer;
+    return {
+      questionId: q.id,
+      answer: selectedAnswerIndex !== undefined ? selectedAnswerIndex : null,
+      isCorrect: selectedAnswerIndex !== undefined ? isCorrect : false,
+    };
+  });
+
+  const score = studentAnswers.filter((a) => a.isCorrect).length;
+  const resultId = `res_${Date.now()}`;
+  
+  const result: ExamResult = {
+    id: resultId,
+    studentName,
+    score,
+    totalQuestions: questionBank.length,
+    answers: studentAnswers,
+    submittedAt: new Date(),
+  };
+  
+  // @ts-ignore
+  global.examResults.set(resultId, result);
+
+  redirect(`/results/${resultId}`);
+}

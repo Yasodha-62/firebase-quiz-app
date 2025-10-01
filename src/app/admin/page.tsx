@@ -1,0 +1,94 @@
+import Link from 'next/link';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from '@/components/ui/button';
+import { ArrowLeft, AlarmClock } from 'lucide-react';
+import type { ExamResult } from '@/lib/types';
+import { format } from 'date-fns';
+
+// In a real app, you would fetch this from a database like Firestore
+async function getAllResults(): Promise<ExamResult[]> {
+  // @ts-ignore
+  const resultsStore = global.examResults as Map<string, ExamResult> | undefined;
+  if (!resultsStore) return [];
+  // sort by most recent submission
+  return Array.from(resultsStore.values()).sort((a,b) => b.submittedAt.getTime() - a.submittedAt.getTime());
+}
+
+export default async function AdminDashboard() {
+  const results = await getAllResults();
+  
+  return (
+    <div className="min-h-screen bg-background p-4 sm:p-6 md:p-8">
+      <header className="flex items-center justify-between max-w-7xl mx-auto mb-8">
+        <div className="flex items-center gap-4">
+          <AlarmClock className="h-8 w-8 text-primary" />
+          <h1 className="text-3xl font-headline font-bold">Admin Dashboard</h1>
+        </div>
+        <Link href="/">
+            <Button variant="outline"><ArrowLeft className="mr-2 h-4 w-4" /> Back to Home</Button>
+        </Link>
+      </header>
+      
+      <main className="max-w-7xl mx-auto">
+        <Card>
+          <CardHeader>
+            <CardTitle>All Student Submissions</CardTitle>
+            <CardDescription>
+              {results.length > 0 ? `A list of all exam results submitted by students.` : 'No students have submitted an exam yet.'}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="border rounded-md">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Student Name</TableHead>
+                    <TableHead className="text-center">Score</TableHead>
+                    <TableHead className="text-center">Percentage</TableHead>
+                    <TableHead className="text-center">Status</TableHead>
+                    <TableHead className="text-right">Date Submitted</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {results.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={5} className="h-24 text-center">
+                        No results found.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    results.map((result) => {
+                      const percentage = Math.round((result.score / result.totalQuestions) * 100);
+                      return (
+                        <TableRow key={result.id}>
+                          <TableCell className="font-medium">{result.studentName}</TableCell>
+                          <TableCell className="text-center">{result.score} / {result.totalQuestions}</TableCell>
+                          <TableCell className="text-center">{percentage}%</TableCell>
+                          <TableCell className="text-center">
+                            <Badge variant={percentage >= 50 ? 'default' : 'destructive'} className={percentage >= 50 ? 'bg-green-600 text-primary-foreground hover:bg-green-700' : ''}>
+                              {percentage >= 50 ? 'Passed' : 'Failed'}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-right">{format(new Date(result.submittedAt), "PPP p")}</TableCell>
+                        </TableRow>
+                      )
+                    })
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+      </main>
+    </div>
+  );
+}
