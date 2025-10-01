@@ -47,7 +47,7 @@ function ExamComponent() {
   const [terminationReason, setTerminationReason] = useState<string | null>(null);
   
   const [timePerQuestion, setTimePerQuestion] = useState<{ [key: number]: number }>({});
-  const [questionStartTime, setQuestionStartTime] = useState(Date.now());
+  const [questionStartTime, setQuestionStartTime] = useState(0);
 
   useEffect(() => {
     let examQuestions: ShuffledQuestion[];
@@ -70,6 +70,7 @@ function ExamComponent() {
         }));
     }
     setQuestions(examQuestions);
+    setQuestionStartTime(Date.now());
 }, [isShuffled]);
 
 
@@ -85,7 +86,7 @@ function ExamComponent() {
       [questionId]: (prev[questionId] || 0) + timeSpent
     }));
     setQuestionStartTime(Date.now());
-  }, [questionStartTime, currentQuestionIndex, currentQuestion]);
+  }, [questionStartTime, currentQuestion]);
   
   const goToNextQuestion = useCallback(() => {
     recordTimeSpent();
@@ -97,18 +98,21 @@ function ExamComponent() {
   const handleFinalSubmit = useCallback((reason?: string) => {
     if (isSubmitting) return;
     recordTimeSpent();
-    const timeTaken = EXAM_DURATION - timeLeft;
-    startTransition(async () => {
-      // The time recording is slightly delayed, so we wait just a moment
-      setTimeout(async () => {
-        await submitExam(studentName, answers, timeTaken, timePerQuestion, reason);
-      }, 100);
+    
+    // Use a function for setTimePerQuestion to ensure we have the latest state
+    setTimePerQuestion(currentTimePerQuestion => {
+      const timeTaken = EXAM_DURATION - timeLeft;
+      startTransition(async () => {
+        await submitExam(studentName, answers, timeTaken, currentTimePerQuestion, reason);
+      });
+      return currentTimePerQuestion; // No change needed here, just passing it through
     });
-  }, [studentName, answers, timeLeft, isSubmitting, recordTimeSpent, timePerQuestion]);
+
+  }, [studentName, answers, timeLeft, isSubmitting, recordTimeSpent]);
 
   // Timer effect
   useEffect(() => {
-    if (terminationReason) return;
+    if (terminationReason || questions.length === 0) return;
     const timer = setInterval(() => {
       setTimeLeft(prevTime => {
         if (prevTime <= 1) {
@@ -121,7 +125,7 @@ function ExamComponent() {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [handleFinalSubmit, terminationReason]);
+  }, [handleFinalSubmit, terminationReason, questions.length]);
 
   // Malpractice detection effects
   useEffect(() => {
@@ -151,7 +155,7 @@ function ExamComponent() {
     const handleBlur = () => {
         // This can sometimes trigger on brief focus losses, so we check visibility too
         setTimeout(() => {
-            if (document.visibilityState === 'hidden' && !document.fullscreenElement) {
+            if (document.visibilityState === 'hidden' || !document.fullscreenElement) {
                 terminate('Window lost focus');
             }
         }, 300);
@@ -274,12 +278,12 @@ function ExamComponent() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
+             <Button variant="ghost" onClick={() => setShowConfirmDialog(false)} disabled={isSubmitting}>
+              Cancel
+            </Button>
             <AlertDialogAction onClick={() => handleFinalSubmit()} disabled={isSubmitting}>
               {isSubmitting ? <Loader2 className="animate-spin" /> : "Yes, Submit"}
             </AlertDialogAction>
-            <Button variant="ghost" onClick={() => setShowConfirmDialog(false)} disabled={isSubmitting}>
-              Cancel
-            </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
