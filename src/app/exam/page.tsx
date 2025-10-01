@@ -12,7 +12,7 @@ import { Progress } from '@/components/ui/progress';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { Loader2, AlarmClock, ShieldAlert, Check } from 'lucide-react';
+import { Loader2, AlarmClock, ShieldAlert } from 'lucide-react';
 
 const EXAM_DURATION = 30 * 60; // 30 minutes in seconds
 
@@ -48,7 +48,6 @@ function ExamComponent() {
   
   const [timePerQuestion, setTimePerQuestion] = useState<{ [key: number]: number }>({});
   const [questionStartTime, setQuestionStartTime] = useState(Date.now());
-  const [confirmedAnswers, setConfirmedAnswers] = useState<Set<number>>(new Set());
 
   useEffect(() => {
     let examQuestions: ShuffledQuestion[];
@@ -76,8 +75,6 @@ function ExamComponent() {
 
   const currentQuestion: ShuffledQuestion | undefined = questions[currentQuestionIndex];
   const progress = currentQuestion ? ((currentQuestionIndex + 1) / questions.length) * 100 : 0;
-  const isCurrentQuestionAnswered = currentQuestion ? answers[currentQuestion.id] !== undefined : false;
-  const isCurrentQuestionConfirmed = currentQuestion ? confirmedAnswers.has(currentQuestion.id) : false;
 
   const recordTimeSpent = useCallback(() => {
     if (!currentQuestion) return;
@@ -89,6 +86,13 @@ function ExamComponent() {
     }));
     setQuestionStartTime(Date.now());
   }, [questionStartTime, currentQuestionIndex, currentQuestion]);
+  
+  const goToNextQuestion = useCallback(() => {
+    recordTimeSpent();
+    if (currentQuestionIndex < questions.length - 1) {
+        setCurrentQuestionIndex(prev => prev + 1);
+    }
+  }, [recordTimeSpent, currentQuestionIndex, questions.length]);
 
   const handleFinalSubmit = useCallback((reason?: string) => {
     if (isSubmitting) return;
@@ -171,20 +175,13 @@ function ExamComponent() {
   }, [handleFinalSubmit, terminationReason]);
 
   const handleAnswerChange = (questionId: number, shuffledOptionIndex: number) => {
-    if (isCurrentQuestionConfirmed) return;
     if (!currentQuestion) return;
     const originalOptionIndex = currentQuestion.optionMap[shuffledOptionIndex];
     setAnswers(prev => ({ ...prev, [questionId]: originalOptionIndex }));
-  };
-
-  const confirmAndNext = () => {
-    if (!currentQuestion || !isCurrentQuestionAnswered || isCurrentQuestionConfirmed) return;
-
-    recordTimeSpent();
-    setConfirmedAnswers(prev => new Set(prev).add(currentQuestion.id));
-
+    
+    // Automatically move to the next question, except for the last one
     if (currentQuestionIndex < questions.length - 1) {
-      setCurrentQuestionIndex(prev => prev + 1);
+        setTimeout(() => goToNextQuestion(), 300); // short delay to show selection
     }
   };
 
@@ -217,6 +214,8 @@ function ExamComponent() {
   const selectedShuffledIndex = currentQuestion && answers[currentQuestion.id] !== undefined
     ? currentQuestion.optionMap.indexOf(answers[currentQuestion.id])
     : -1;
+    
+  const isCurrentQuestionAnswered = currentQuestion ? answers[currentQuestion.id] !== undefined : false;
 
   return (
     <div className="flex flex-col min-h-screen bg-background p-4 sm:p-6 md:p-8">
@@ -244,7 +243,6 @@ function ExamComponent() {
               value={selectedShuffledIndex !== -1 ? selectedShuffledIndex.toString() : undefined}
               onValueChange={(value) => handleAnswerChange(currentQuestion.id, parseInt(value))}
               className="space-y-4"
-              disabled={isCurrentQuestionConfirmed}
             >
               {currentQuestion.shuffledOptions.map((option, index) => (
                 <div key={index} className="flex items-center space-x-3 p-4 border rounded-lg has-[:checked]:bg-accent has-[:checked]:border-primary transition-all cursor-pointer">
@@ -255,19 +253,9 @@ function ExamComponent() {
             </RadioGroup>
           </CardContent>
           <CardFooter className="flex justify-end">
-            {currentQuestionIndex === questions.length - 1 ? (
-                isCurrentQuestionConfirmed ? (
-                    <Button onClick={() => setShowConfirmDialog(true)} disabled={isSubmitting} className="bg-green-600 hover:bg-green-700 font-headline text-primary-foreground">
-                        {isSubmitting ? <Loader2 className="animate-spin" /> : "Submit Exam"}
-                    </Button>
-                ) : (
-                    <Button onClick={confirmAndNext} disabled={!isCurrentQuestionAnswered || isSubmitting}>
-                        <Check className="mr-2 h-4 w-4" /> Confirm
-                    </Button>
-                )
-            ) : (
-                <Button onClick={confirmAndNext} disabled={!isCurrentQuestionAnswered || isCurrentQuestionConfirmed || isSubmitting}>
-                    {isCurrentQuestionConfirmed ? 'Confirmed' : 'Confirm & Next'}
+             {currentQuestionIndex === questions.length - 1 && (
+                <Button onClick={() => setShowConfirmDialog(true)} disabled={!isCurrentQuestionAnswered || isSubmitting} className="bg-green-600 hover:bg-green-700 font-headline text-primary-foreground">
+                    {isSubmitting ? <Loader2 className="animate-spin" /> : "Submit Exam"}
                 </Button>
             )}
           </CardFooter>
@@ -279,7 +267,7 @@ function ExamComponent() {
           <AlertDialogHeader>
             <AlertDialogTitle>Are you sure you want to submit?</AlertDialogTitle>
             <AlertDialogDescription>
-              You have confirmed all your answers. You cannot go back after this point.
+              You have answered all the questions. You cannot go back after this point.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
