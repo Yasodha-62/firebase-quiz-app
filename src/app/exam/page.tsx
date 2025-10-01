@@ -108,6 +108,7 @@ function ExamComponent() {
 
   // Timer effect
   useEffect(() => {
+    if (terminationReason) return;
     const timer = setInterval(() => {
       setTimeLeft(prevTime => {
         if (prevTime <= 1) {
@@ -120,14 +121,14 @@ function ExamComponent() {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [handleFinalSubmit]);
+  }, [handleFinalSubmit, terminationReason]);
 
   // Malpractice detection effects
   useEffect(() => {
     const terminate = (reason: string) => {
         if (terminationReason) return; // Prevent multiple terminations
         setTerminationReason(reason);
-        setTimeout(() => handleFinalSubmit(reason), 3000);
+        handleFinalSubmit(reason);
     }
 
     const handleVisibilityChange = () => {
@@ -149,9 +150,11 @@ function ExamComponent() {
     
     const handleBlur = () => {
         // This can sometimes trigger on brief focus losses, so we check visibility too
-        if (document.visibilityState === 'hidden') {
-            terminate('Window lost focus');
-        }
+        setTimeout(() => {
+            if (document.visibilityState === 'hidden' && !document.fullscreenElement) {
+                terminate('Window lost focus');
+            }
+        }, 300);
     }
 
     window.addEventListener('blur', handleBlur);
@@ -238,6 +241,7 @@ function ExamComponent() {
               value={selectedShuffledIndex !== -1 ? selectedShuffledIndex.toString() : undefined}
               onValueChange={(value) => handleAnswerChange(currentQuestion.id, parseInt(value))}
               className="space-y-4"
+              key={currentQuestion.id}
             >
               {currentQuestion.shuffledOptions.map((option, index) => (
                 <div key={index} className="flex items-center space-x-3 p-4 border rounded-lg has-[:checked]:bg-accent has-[:checked]:border-primary transition-all cursor-pointer">
