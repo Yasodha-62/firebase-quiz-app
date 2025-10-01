@@ -75,6 +75,7 @@ function ExamComponent() {
   // Malpractice detection effects
   useEffect(() => {
     const terminate = (reason: string) => {
+        if (terminationReason) return; // Prevent multiple terminations
         setTerminationReason(reason);
         setTimeout(() => handleFinalSubmit(reason), 3000);
     }
@@ -95,7 +96,15 @@ function ExamComponent() {
         e.preventDefault();
         terminate(`Attempted to ${e.type}`);
     };
+    
+    const handleBlur = () => {
+        // This can sometimes trigger on brief focus losses, so we check visibility too
+        if (document.visibilityState === 'hidden') {
+            terminate('Window lost focus');
+        }
+    }
 
+    window.addEventListener('blur', handleBlur);
     document.addEventListener('visibilitychange', handleVisibilityChange);
     document.addEventListener('fullscreenchange', handleFullscreenChange);
     document.addEventListener('copy', handleCopyPaste);
@@ -106,13 +115,14 @@ function ExamComponent() {
     document.addEventListener('contextmenu', preventContextMenu);
 
     return () => {
+      window.removeEventListener('blur', handleBlur);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       document.removeEventListener('fullscreenchange', handleFullscreenChange);
       document.removeEventListener('copy', handleCopyPaste);
       document.removeEventListener('paste', handleCopyPaste);
       document.removeEventListener('contextmenu', preventContextMenu);
     };
-  }, [handleFinalSubmit]);
+  }, [handleFinalSubmit, terminationReason]);
 
   const handleAnswerChange = (questionId: number, optionIndex: number) => {
     setAnswers(prev => ({ ...prev, [questionId]: optionIndex }));
