@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { ArrowLeft, AlarmClock, Trophy, Eye, Timer } from 'lucide-react';
 import type { ExamResult } from '@/lib/types';
 import { format } from 'date-fns';
+import DeleteResultButton from './DeleteResultButton';
 
 // In a real app, you would fetch this from a database like Firestore
 async function getAllResults(): Promise<ExamResult[]> {
@@ -122,13 +123,14 @@ export default async function AdminDashboard() {
                             </Badge>
                           </TableCell>
                           <TableCell>{format(new Date(result.submittedAt), "PPP p")}</TableCell>
-                          <TableCell className="text-right">
+                          <TableCell className="text-right flex justify-end gap-2">
                             <Link href={`/admin/results/${result.id}`}>
                               <Button variant="outline" size="sm">
                                 <Eye className="mr-2 h-4 w-4" />
                                 View
                               </Button>
                             </Link>
+                            <DeleteResultButton resultId={result.id} />
                           </TableCell>
                         </TableRow>
                       )

@@ -1,8 +1,9 @@
-"use server";
+'use server';
 
-import { redirect } from "next/navigation";
-import { questionBank } from "@/lib/questions";
-import type { StudentAnswer, ExamResult } from "@/lib/types";
+import { redirect } from 'next/navigation';
+import { revalidatePath } from 'next/cache';
+import { questionBank } from '@/lib/questions';
+import type { StudentAnswer, ExamResult } from '@/lib/types';
 
 // A simple in-memory store for this scaffold.
 // THIS IS NOT SUITABLE FOR PRODUCTION as it's not persistent.
@@ -58,4 +59,13 @@ export async function hasStudentSubmitted(studentName: string): Promise<boolean>
     }
   }
   return false;
+}
+
+export async function deleteExamResult(resultId: string) {
+    // @ts-ignore
+    const resultsStore = global.examResults as Map<string, ExamResult> | undefined;
+    if (resultsStore?.has(resultId)) {
+        resultsStore.delete(resultId);
+        revalidatePath('/admin');
+    }
 }
