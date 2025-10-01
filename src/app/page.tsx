@@ -35,12 +35,13 @@ export default function Home() {
             <div className="grid w-full items-center gap-4">
               <div className="flex flex-col space-y-1.5">
                 <Label htmlFor="name">Full Name</Label>
-                <Input 
-                  id="name" 
-                  placeholder="e.g., Jane Doe" 
-                  value={name} 
-                  onChange={(e) => setName(e.target.value)} 
-                  required 
+                <Input
+                  id="name"
+                  type="text"
+                  placeholder="e.g., Jane Doe"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
                   aria-label="Enter your full name"
                 />
               </div>
