@@ -178,11 +178,6 @@ function ExamComponent() {
     if (!currentQuestion) return;
     const originalOptionIndex = currentQuestion.optionMap[shuffledOptionIndex];
     setAnswers(prev => ({ ...prev, [questionId]: originalOptionIndex }));
-    
-    // Automatically move to the next question, except for the last one
-    if (currentQuestionIndex < questions.length - 1) {
-        setTimeout(() => goToNextQuestion(), 300); // short delay to show selection
-    }
   };
 
   const formatTime = (seconds: number) => {
@@ -190,6 +185,8 @@ function ExamComponent() {
     const secs = seconds % 60;
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
+  
+  const isCurrentQuestionAnswered = currentQuestion ? answers[currentQuestion.id] !== undefined : false;
 
   if (terminationReason) {
     return (
@@ -214,8 +211,6 @@ function ExamComponent() {
   const selectedShuffledIndex = currentQuestion && answers[currentQuestion.id] !== undefined
     ? currentQuestion.optionMap.indexOf(answers[currentQuestion.id])
     : -1;
-    
-  const isCurrentQuestionAnswered = currentQuestion ? answers[currentQuestion.id] !== undefined : false;
 
   return (
     <div className="flex flex-col min-h-screen bg-background p-4 sm:p-6 md:p-8">
@@ -253,10 +248,14 @@ function ExamComponent() {
             </RadioGroup>
           </CardContent>
           <CardFooter className="flex justify-end">
-             {currentQuestionIndex === questions.length - 1 && (
-                <Button onClick={() => setShowConfirmDialog(true)} disabled={!isCurrentQuestionAnswered || isSubmitting} className="bg-green-600 hover:bg-green-700 font-headline text-primary-foreground">
-                    {isSubmitting ? <Loader2 className="animate-spin" /> : "Submit Exam"}
-                </Button>
+            {currentQuestionIndex < questions.length - 1 ? (
+              <Button onClick={goToNextQuestion} disabled={!isCurrentQuestionAnswered} className="font-headline">
+                Confirm & Next
+              </Button>
+            ) : (
+              <Button onClick={() => setShowConfirmDialog(true)} disabled={!isCurrentQuestionAnswered || isSubmitting} className="bg-green-600 hover:bg-green-700 font-headline text-primary-foreground">
+                {isSubmitting ? <Loader2 className="animate-spin" /> : "Submit Exam"}
+              </Button>
             )}
           </CardFooter>
         </Card>
