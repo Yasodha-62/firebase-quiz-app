@@ -10,7 +10,7 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, AlarmClock } from 'lucide-react';
+import { ArrowLeft, AlarmClock, Trophy } from 'lucide-react';
 import type { ExamResult } from '@/lib/types';
 import { format } from 'date-fns';
 
@@ -25,6 +25,12 @@ async function getAllResults(): Promise<ExamResult[]> {
 
 export default async function AdminDashboard() {
   const results = await getAllResults();
+
+  let toppers: ExamResult[] = [];
+  if (results.length > 0) {
+    const maxScore = Math.max(...results.map(r => r.score));
+    toppers = results.filter(r => r.score === maxScore);
+  }
   
   return (
     <div className="min-h-screen bg-background p-4 sm:p-6 md:p-8">
@@ -39,6 +45,28 @@ export default async function AdminDashboard() {
       </header>
       
       <main className="max-w-7xl mx-auto">
+        {toppers.length > 0 && (
+          <Card className="mb-8 bg-amber-50 border-amber-200">
+            <CardHeader className="flex-row items-center gap-4">
+              <Trophy className="h-10 w-10 text-amber-500" />
+              <div>
+                <CardTitle className="font-headline text-2xl text-amber-800">Top Performer(s)</CardTitle>
+                <CardDescription className="text-amber-700">Congratulations to our topper(s)!</CardDescription>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="flex flex-wrap gap-4">
+                {toppers.map(topper => (
+                  <div key={topper.id} className="p-4 rounded-lg bg-white border flex-1 min-w-[200px]">
+                    <p className="text-lg font-bold text-primary">{topper.studentName}</p>
+                    <p className="text-sm text-muted-foreground">Score: {topper.score} / {topper.totalQuestions}</p>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         <Card>
           <CardHeader>
             <CardTitle>All Student Submissions</CardTitle>
