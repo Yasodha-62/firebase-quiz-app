@@ -21,4 +21,5 @@ export type ExamResult = {
   submittedAt: Date;
   timeTaken: number; // in seconds
   terminationReason?: string;
+  timePerQuestion: { [key: number]: number }; // in seconds
 };

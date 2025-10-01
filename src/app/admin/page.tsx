@@ -10,7 +10,7 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, AlarmClock, Trophy, Eye, Timer, HelpCircle, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, AlarmClock, Trophy, Eye, Timer, HelpCircle, ShieldAlert, Clock } from 'lucide-react';
 import type { ExamResult } from '@/lib/types';
 import { format } from 'date-fns';
 import DeleteResultButton from './DeleteResultButton';
@@ -33,9 +33,11 @@ async function getAllResults(): Promise<ExamResult[]> {
 }
 
 function formatTime(seconds: number) {
+  if (typeof seconds !== 'number' || isNaN(seconds)) return '0s';
   const mins = Math.floor(seconds / 60);
-  const secs = seconds % 60;
-  return `${mins}m ${secs}s`;
+  const secs = Math.round(seconds % 60);
+  if (mins > 0) return `${mins}m ${secs}s`;
+  return `${secs}s`;
 }
 
 type QuestionAnalytics = {
@@ -44,6 +46,12 @@ type QuestionAnalytics = {
   correct: number;
   incorrect: number;
   total: number;
+};
+
+type TimeAnalytics = {
+  questionId: number;
+  questionText: string;
+  avgTime: number;
 };
 
 export default async function AdminDashboard() {
@@ -74,6 +82,22 @@ export default async function AdminDashboard() {
       correct,
       incorrect,
       total: correct + incorrect
+    };
+  });
+
+  const timeAnalytics: TimeAnalytics[] = questionBank.map(q => {
+    let totalTime = 0;
+    let submissionCount = 0;
+    results.forEach(result => {
+      if (result.timePerQuestion && result.timePerQuestion[q.id] !== undefined) {
+        totalTime += result.timePerQuestion[q.id];
+        submissionCount++;
+      }
+    });
+    return {
+      questionId: q.id,
+      questionText: q.question,
+      avgTime: submissionCount > 0 ? totalTime / submissionCount : 0
     };
   });
   
@@ -190,36 +214,59 @@ export default async function AdminDashboard() {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2"><HelpCircle /> Question Analytics</CardTitle>
-              <CardDescription>Performance breakdown for each question.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {questionAnalytics.every(q => q.total === 0) ? (
-                <div className="text-center text-muted-foreground py-8">No data to analyze yet.</div>
-              ) : (
-                <div className="space-y-6">
-                  {questionAnalytics.map((q, index) => {
-                    const successRate = q.total > 0 ? (q.correct / q.total) * 100 : 0;
-                    return (
-                      <div key={q.questionId}>
-                        <p className="text-sm font-medium truncate mb-2" title={q.questionText}>
-                          Q{index + 1}: {q.questionText}
-                        </p>
-                        <Progress value={successRate} className="h-2 mb-2" />
-                        <div className="flex justify-between items-center text-xs text-muted-foreground">
-                          <span className="text-green-600 font-medium">{q.correct} Correct</span>
-                          <span>{Math.round(successRate)}% Success Rate</span>
-                          <span className="text-red-600 font-medium">{q.incorrect} Incorrect</span>
+          <div className="space-y-8">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2"><HelpCircle /> Question Analytics</CardTitle>
+                <CardDescription>Performance breakdown for each question.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {questionAnalytics.every(q => q.total === 0) ? (
+                  <div className="text-center text-muted-foreground py-8">No data to analyze yet.</div>
+                ) : (
+                  <div className="space-y-6">
+                    {questionAnalytics.map((q, index) => {
+                      const successRate = q.total > 0 ? (q.correct / q.total) * 100 : 0;
+                      return (
+                        <div key={q.questionId}>
+                          <p className="text-sm font-medium truncate mb-2" title={q.questionText}>
+                            Q{index + 1}: {q.questionText}
+                          </p>
+                          <Progress value={successRate} className="h-2 mb-2" />
+                          <div className="flex justify-between items-center text-xs text-muted-foreground">
+                            <span className="text-green-600 font-medium">{q.correct} Correct</span>
+                            <span>{Math.round(successRate)}% Success</span>
+                            <span className="text-red-600 font-medium">{q.incorrect} Incorrect</span>
+                          </div>
                         </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
-            </CardContent>
-          </Card>
+                      )
+                    })}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2"><Clock /> Time Analytics</CardTitle>
+                <CardDescription>Average time spent per question.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                 {results.length === 0 ? (
+                    <div className="text-center text-muted-foreground py-8">No data to analyze yet.</div>
+                 ) : (
+                    <div className="space-y-4">
+                      {timeAnalytics.map((q, index) => (
+                        <div key={q.questionId} className="flex justify-between items-center text-sm">
+                          <p className="truncate pr-4" title={q.questionText}>Q{index+1}: {q.questionText}</p>
+                          <Badge variant="secondary" className="flex-shrink-0">{formatTime(q.avgTime)}</Badge>
+                        </div>
+                      ))}
+                    </div>
+                 )}
+              </CardContent>
+            </Card>
+          </div>
         </div>
       </main>
     </div>

@@ -26,17 +26,35 @@ function ExamComponent() {
   const [isSubmitting, startTransition] = useTransition();
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
   const [terminationReason, setTerminationReason] = useState<string | null>(null);
+  
+  const [timePerQuestion, setTimePerQuestion] = useState<{ [key: number]: number }>({});
+  const [questionStartTime, setQuestionStartTime] = useState(Date.now());
+
 
   const currentQuestion: Question = questionBank[currentQuestionIndex];
   const progress = ((currentQuestionIndex + 1) / questionBank.length) * 100;
 
+  const recordTimeSpent = useCallback(() => {
+    const timeSpent = (Date.now() - questionStartTime) / 1000;
+    const questionId = questionBank[currentQuestionIndex].id;
+    setTimePerQuestion(prev => ({
+      ...prev,
+      [questionId]: (prev[questionId] || 0) + timeSpent
+    }));
+    setQuestionStartTime(Date.now());
+  }, [questionStartTime, currentQuestionIndex]);
+
   const handleFinalSubmit = useCallback((reason?: string) => {
     if (isSubmitting) return;
+    recordTimeSpent();
     const timeTaken = EXAM_DURATION - timeLeft;
     startTransition(async () => {
-      await submitExam(studentName, answers, timeTaken, reason);
+      // The time recording is slightly delayed, so we wait just a moment
+      setTimeout(async () => {
+        await submitExam(studentName, answers, timeTaken, timePerQuestion, reason);
+      }, 100);
     });
-  }, [studentName, answers, timeLeft, isSubmitting]);
+  }, [studentName, answers, timeLeft, isSubmitting, recordTimeSpent, timePerQuestion]);
 
   // Timer effect
   useEffect(() => {
@@ -101,12 +119,14 @@ function ExamComponent() {
   };
 
   const goToNext = () => {
+    recordTimeSpent();
     if (currentQuestionIndex < questionBank.length - 1) {
       setCurrentQuestionIndex(prev => prev + 1);
     }
   };
 
   const goToPrevious = () => {
+    recordTimeSpent();
     if (currentQuestionIndex > 0) {
       setCurrentQuestionIndex(prev => prev - 1);
     }
